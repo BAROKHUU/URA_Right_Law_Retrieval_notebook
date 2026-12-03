@@ -1,0 +1,75 @@
+{
+  "registry_version": "corpus-2026-08-27",
+  "note": "One entry per document in data/enriched/. doc_id/doc_number/doc_type/effective_from are copied from the corpus; aliases and legal_domains are hand-written and should be reviewed. Used to resolve explicit_refs and legal_domains to doc_id; anything that does not resolve is reported as unresolved and never becomes a filter.",
+  "documents": [
+    {
+      "doc_id": "31-2024-QH15", "doc_number": "31/2024/QH15", "doc_type": "law",
+      "short_name": "Luật Đất đai 2024",
+      "aliases": ["luật đất đai", "luật đất đai 2024", "luật đđ"],
+      "legal_domains": ["dat_dai"], "effective_from": "2025-01-01", "amends": []
+    },
+    {
+      "doc_id": "27-2023-QH15", "doc_number": "27/2023/QH15", "doc_type": "law",
+      "short_name": "Luật Nhà ở 2023",
+      "aliases": ["luật nhà ở", "luật nhà ở 2023"],
+      "legal_domains": ["nha_o"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "29-2023-QH15", "doc_number": "29/2023/QH15", "doc_type": "law",
+      "short_name": "Luật Kinh doanh bất động sản 2023",
+      "aliases": ["luật kinh doanh bất động sản", "luật kinh doanh bđs", "luật kdbđs"],
+      "legal_domains": ["kinh_doanh_bds"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "43-2024-QH15", "doc_number": "43/2024/QH15", "doc_type": "law",
+      "short_name": "Luật sửa đổi Luật Đất đai, Luật Nhà ở, Luật Kinh doanh bất động sản và Luật Các tổ chức tín dụng",
+      "aliases": ["luật 43/2024", "luật sửa đổi luật đất đai"],
+      "legal_domains": ["dat_dai", "nha_o", "kinh_doanh_bds"], "effective_from": "2024-08-01",
+      "amends": ["31-2024-QH15", "27-2023-QH15", "29-2023-QH15"]
+    },
+    {
+      "doc_id": "101-2024-NĐ-CP", "doc_number": "101/2024/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định về điều tra cơ bản đất đai; đăng ký, cấp Giấy chứng nhận",
+      "aliases": ["nghị định 101", "nđ 101", "nghị định 101/2024"],
+      "legal_domains": ["dat_dai"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "102-2024-NĐ-CP", "doc_number": "102/2024/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định quy định chi tiết thi hành một số điều của Luật Đất đai",
+      "aliases": ["nghị định 102", "nđ 102", "nghị định 102/2024"],
+      "legal_domains": ["dat_dai"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "103-2024-NĐ-CP", "doc_number": "103/2024/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định về tiền sử dụng đất, tiền thuê đất",
+      "aliases": ["nghị định 103", "nđ 103", "nghị định 103/2024"],
+      "legal_domains": ["dat_dai"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "291-2025-NĐ-CP", "doc_number": "291/2025/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định sửa đổi Nghị định 103/2024 và 104/2024 (tiền sử dụng đất, tiền thuê đất, Quỹ phát triển đất)",
+      "aliases": ["nghị định 291", "nđ 291", "nghị định 291/2025"],
+      "legal_domains": ["dat_dai"], "effective_from": "2025-11-06",
+      "amends": ["103-2024-NĐ-CP"]
+    },
+    {
+      "doc_id": "95-2024-NĐ-CP", "doc_number": "95/2024/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định quy định chi tiết một số điều của Luật Nhà ở",
+      "aliases": ["nghị định 95", "nđ 95", "nghị định 95/2024"],
+      "legal_domains": ["nha_o"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "96-2024-NĐ-CP", "doc_number": "96/2024/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định quy định chi tiết một số điều của Luật Kinh doanh bất động sản",
+      "aliases": ["nghị định 96", "nđ 96", "nghị định 96/2024"],
+      "legal_domains": ["kinh_doanh_bds"], "effective_from": "2024-08-01", "amends": []
+    },
+    {
+      "doc_id": "54-2026-NĐ-CP", "doc_number": "54/2026/NĐ-CP", "doc_type": "decree",
+      "short_name": "Nghị định sửa đổi các Nghị định trong lĩnh vực nhà ở, kinh doanh bất động sản",
+      "aliases": ["nghị định 54", "nđ 54", "nghị định 54/2026"],
+      "legal_domains": ["nha_o", "kinh_doanh_bds"], "effective_from": "2026-02-09",
+      "amends": ["95-2024-NĐ-CP", "96-2024-NĐ-CP"]
+    }
+  ]
+}

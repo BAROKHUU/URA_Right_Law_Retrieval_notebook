@@ -1,0 +1,9 @@
+# What the LLM adds (H14 -> H1) and what multi-query adds (H1 -> H12, H3 -> H13).
+# H3/H13 need RUN_DENSE=True. Each new benchmark query costs one LLM call (shared cache).
+continue_on_error: false
+configs:
+  - ../examples/h14_no_query_understanding.yaml
+  - ../examples/h1_sparse_hierarchical.yaml
+  - ../examples/h12_sparse_query_understanding.yaml
+  - ../examples/h3_hybrid_rrf.yaml
+  - ../examples/h13_hybrid_query_understanding.yaml

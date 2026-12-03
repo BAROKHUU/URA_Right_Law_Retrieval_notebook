@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "query-understanding-v3",
+  "title": "QueryUnderstanding",
+  "description": "LLM output (v3): only what Python cannot derive. action and ambiguous follow from clarification.type; a reference's document and Article/Clause/Point are parsed from its surface (query_understanding.py). Descriptions are documentation only: the notebook strips them before sending the schema, since the system prompt already explains every field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query_normalized", "rewrites", "keywords", "legal_terms", "references",
+               "premise_note", "temporal", "clarification"],
+  "properties": {
+    "query_normalized": {
+      "type": "string", "minLength": 1, "maxLength": 600,
+      "description": "The query with only spelling, diacritics, chat shorthand and casing fixed; a certain acronym keeps its meaning in parentheses: 'QSDĐ (quyền sử dụng đất)'. Used for BM25."
+    },
+    "rewrites": {
+      "type": "array", "minItems": 0, "maxItems": 3,
+      "items": {"type": "string", "minLength": 3, "maxLength": 300},
+      "description": "Self-contained formal legal questions; one per reading when clarification.type = ambiguity. Used for dense retrieval. [] (e.g. an unclear query) = Python uses query_normalized."
+    },
+    "keywords": {
+      "type": "array", "maxItems": 4,
+      "items": {"type": "string", "minLength": 2, "maxLength": 60},
+      "description": "Core terms copied verbatim from query_normalized."
+    },
+    "legal_terms": {
+      "type": "array", "maxItems": 6,
+      "items": {"type": "string", "minLength": 2, "maxLength": 80},
+      "description": "Statutory wording for everyday terms. No numbers."
+    },
+    "references": {
+      "type": "array", "maxItems": 3,
+      "description": "Legal references the USER wrote. Python parses Article/Clause/Point and the document from surface and resolves it against the corpus registry.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["surface", "consistent_with_question"],
+        "properties": {
+          "surface": {"type": "string", "minLength": 2, "maxLength": 160,
+                      "description": "Exact span copied from the query, units and document together: 'khoản 1 Điều 3 Nghị định 101/2024/NĐ-CP'."},
+          "consistent_with_question": {
+            "type": "boolean",
+            "description": "false when the cited document clearly does not govern the issue asked (wrong premise)."
+          }
+        }
+      }
+    },
+    "premise_note": {
+      "type": ["string", "null"], "maxLength": 300,
+      "description": "One short sentence when the question rests on a wrong premise; null otherwise."
+    },
+    "temporal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["mode", "start", "end", "surface"],
+      "description": "The time the user asks about. All null when temporal filtering is off or no time is given. Write the time exactly as the user asked, even when it is after reference_date (TODAY = the day the user runs the system): do not move it yourself. Python applies rule FUTURE-TIME afterwards (any date after TODAY is replaced by TODAY and the user is told so; see RetrievalRequest.filters.temporal).",
+      "properties": {
+        "mode": {"type": ["string", "null"], "enum": ["current", "as_of", "before", "after", "between", null]},
+        "start": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "end": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "surface": {"type": ["string", "null"], "maxLength": 80,
+                    "description": "Time phrase copied from the query, e.g. 'tại ngày 01/06/2025', 'hiện nay'."}
+      }
+    },
+    "clarification": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "question", "unknown_acronym"],
+      "description": "intent/temporal/acronym = stop and ask (nothing is searched); ambiguity = search and show the question with the results; null = search.",
+      "properties": {
+        "type": {"type": ["string", "null"], "enum": ["intent", "temporal", "acronym", "ambiguity", null]},
+        "question": {"type": ["string", "null"], "maxLength": 300},
+        "unknown_acronym": {"type": ["string", "null"], "maxLength": 20}
+      }
+    }
+  }
+}

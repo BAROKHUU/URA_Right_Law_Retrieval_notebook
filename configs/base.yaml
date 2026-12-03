@@ -79,27 +79,39 @@ representation:
 
 query_processing:
   normalize_whitespace: true
-  lowercase_for_sparse: true
-  fold_vietnamese_for_sparse: true
-  query_expansion:
-    enabled: false
-    method: static_map
-    # If a key occurs in the normalized query, append these expressions.
-    static_map:
-      "sổ đỏ": ["giấy chứng nhận quyền sử dụng đất"]
-      "qsdđ": ["quyền sử dụng đất"]
+  # BM25 and dense always use accented Vietnamese (NFC); the LLM restores diacritics.
+  # Accent folding was removed. Only case is optional (the notebook overrides this).
+  lowercase_for_sparse: false
+  fold_vietnamese_for_sparse: false  # must stay false: true is rejected by validate_config
   metadata_filter:
     enabled: true
-    oversample_factor: 4
+  # LLM query understanding (notebook section 1.7b): gpt-oss-120b on Groq fixes the
+  # query, extracts the time and asks follow-up questions. Provider/model settings come from
+  # QUERY_UNDERSTANDING_LLM in the notebook. Required when temporal.enabled is true.
+  query_understanding:
+    enabled: true
+    # single = one sparse string + one dense string (engine unchanged; H1-H11)
+    # multi  = one BM25/dense search per generated query, weighted RRF + soft boosts (H12, H13)
+    engine_mode: single
+    # true = user-cited document becomes a hard doc_id filter (skipped on premise issues)
+    hard_filter_explicit_refs: false
+    rrf_k: 60
+    # Optional partial override of schemas/query_understanding.py DEFAULT_WEIGHTS, e.g.
+    # weights: {sparse: {raw_fallback: 0.5}, boost: {legal_domain: 0.0}}
+    weights: {}
 
 # Temporal filtering is opt-in so existing H1-H6 behavior stays unchanged.
-# reference_date should be pinned in experiment configs for reproducibility.
 temporal:
   enabled: false
-  # Pinned campaign date; update intentionally in a new experiment campaign.
-  reference_date: "2026-09-19"
+  # TODAY = the day the user runs the system. null (or "today") = system date. Pin a date
+  # ("YYYY-MM-DD") only for a reproducible benchmark campaign.
+  # Used for "hiện nay" (mode current) and rule FUTURE-TIME: any requested date after TODAY is
+  # searched as TODAY and the user is told so (schemas/retrieval_request.schema.json, filters.temporal).
+  reference_date: null
   missing_date_policy: error
-  strip_time_from_query: true
+  # Requested time after TODAY: confirm = ask first ("Enter = dùng ngày hôm nay", or type another time);
+  # today = use TODAY without asking. Batch runs (run_experiment/suite) always use TODAY.
+  future_policy: confirm
 
 indexing:
   # This is an artifact namespace. The actual immutable index is stored under

@@ -1,0 +1,6 @@
+{
+  // Long notebook outputs (e.g. show_llm_schema_fill) become a scrollable box instead of being cut at 30 lines.
+  "notebook.output.scrolling": true,
+  "notebook.output.textLineLimit": 5000,
+  "notebook.output.wordWrap": true
+}

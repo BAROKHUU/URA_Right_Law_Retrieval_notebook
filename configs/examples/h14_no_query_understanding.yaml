@@ -1,0 +1,16 @@
+extends: h1_sparse_hierarchical.yaml
+
+# Ablation: H1 without the LLM. The raw user query (whitespace-normalized + registry
+# acronym expansion) is searched, so H1 - H14 is what query understanding adds.
+hypothesis:
+  id: H14
+  description: "H1 without LLM query understanding (raw user query)."
+  variables:
+    - query_processing.query_understanding.enabled
+
+indexing:
+  output_dir: artifacts/indexes/h14_no_query_understanding
+
+query_processing:
+  query_understanding:
+    enabled: false

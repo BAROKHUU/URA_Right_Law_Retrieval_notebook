@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retrieval-request-v3",
+  "title": "RetrievalRequest",
+  "description": "Deterministic input to the sparse/dense engine, built in Python by build_retrieval_request() from a validated QueryUnderstanding. The LLM never writes this object, so every document id here has been checked against the corpus registry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "clarification", "sparse", "dense",
+               "filters", "boosts", "diagnostics"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "retrieval-request-v3"},
+    "status": {
+      "type": "string", "enum": ["search", "clarify"],
+      "description": "clarify => engine returns [] and shows clarification.question."
+    },
+    "clarification": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "description": "Follow-up question. status=clarify: asked instead of searching; status=search (type ambiguity): shown next to the results.",
+      "required": ["type", "question", "unknown_acronym"],
+      "properties": {
+        "type": {"type": "string", "enum": ["intent", "temporal", "acronym", "ambiguity"]},
+        "question": {"type": "string"},
+        "unknown_acronym": {"type": ["string", "null"]}
+      }
+    },
+    "sparse": {
+      "type": "object", "additionalProperties": false,
+      "required": ["queries", "combined_text"],
+      "properties": {
+        "queries": {
+          "type": "array",
+          "description": "One BM25 search per entry, fused with weighted RRF (engine_mode=multi).",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["text", "weight", "role"],
+            "properties": {
+              "text": {"type": "string", "minLength": 1,
+                       "description": "Unnormalized; the engine applies sparse_normalize from its config."},
+              "weight": {"type": "number", "exclusiveMinimum": 0},
+              "role": {"type": "string", "enum": ["normalized", "keywords", "legal_terms", "ref", "raw_fallback"]}
+            }
+          }
+        },
+        "combined_text": {"type": "string",
+                          "description": "Single-string form (engine_mode=single): normalized query + acronym expansion + legal_terms."}
+      }
+    },
+    "dense": {
+      "type": "object", "additionalProperties": false,
+      "required": ["queries", "primary_text"],
+      "properties": {
+        "queries": {
+          "type": "array", "minItems": 1,
+          "description": "One vector per rewrite (engine_mode=multi).",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["text", "weight", "role"],
+            "properties": {
+              "text": {"type": "string", "minLength": 1},
+              "weight": {"type": "number", "exclusiveMinimum": 0},
+              "role": {"type": "string", "enum": ["rewrite"]}
+            }
+          }
+        },
+        "primary_text": {"type": "string", "description": "First rewrite (engine_mode=single)."}
+      }
+    },
+    "filters": {
+      "type": "object", "additionalProperties": false,
+      "required": ["metadata", "temporal"],
+      "properties": {
+        "metadata": {
+          "type": "object", "additionalProperties": false,
+          "description": "Hard filter, same format as RetrievalPipeline._matches_filters. Only filled when hard_filter_explicit_refs=true.",
+          "properties": {"doc_id": {"type": "array", "items": {"type": "string"}}}
+        },
+        "temporal": {
+          "type": ["object", "null"], "additionalProperties": false,
+          "required": ["mode", "start", "end", "today", "clamped_to_today", "requested"],
+          "description": "Feeds TemporalConstraint (notebook section 1.4). Rule FUTURE-TIME (clamp_temporal_to_today): TODAY = the day the user runs the system (config temporal.reference_date; null = system date). Nothing after TODAY is searched: (1) start > TODAY, whole period in the future, any mode -> mode=as_of, start=end=TODAY; (2) start <= TODAY < end, period runs past today -> same mode, end=TODAY; (3) end <= TODAY -> unchanged. On (1) and (2) clamped_to_today=true, requested keeps what the user asked and diagnostics.temporal_notice tells the user. Confirmation is done by the notebook, not here and not by the LLM: with temporal.future_policy=confirm (default) Python asks 'Nhấn Enter để đồng ý tra theo ngày hôm nay …, hoặc nhập thời điểm khác' before searching; Enter = search this clamped period, another answer = new time sent back to the LLM as '(thời điểm: X)'. Batch runs and future_policy=today search the clamped period directly.",
+          "properties": {
+            "mode": {"type": "string", "enum": ["current", "as_of", "before", "after", "between"],
+                     "description": "Mode actually searched (after the FUTURE-TIME rule)."},
+            "start": {"type": "string", "description": "ISO date actually searched; never after today."},
+            "end": {"type": "string", "description": "ISO date actually searched; never after today."},
+            "today": {"type": "string", "description": "TODAY used for the rule (ISO date)."},
+            "clamped_to_today": {"type": "boolean",
+                                 "description": "true when the requested time was (partly) after TODAY and was moved."},
+            "requested": {
+              "type": ["object", "null"], "additionalProperties": false,
+              "required": ["mode", "start", "end"],
+              "description": "The time the LLM extracted from the question, before the rule; null when not clamped.",
+              "properties": {
+                "mode": {"type": "string", "enum": ["current", "as_of", "before", "after", "between"]},
+                "start": {"type": "string"},
+                "end": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "boosts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["doc_ids", "units"],
+      "description": "Soft signals for documents/articles the user cited (registry-resolved); never remove candidates.",
+      "properties": {
+        "doc_ids": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["doc_id", "weight"],
+            "properties": {"doc_id": {"type": "string"}, "weight": {"type": "number"}}
+          }
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["doc_id", "article", "clause", "point", "weight"],
+            "properties": {
+              "doc_id": {"type": "string"},
+              "article": {"type": "integer"},
+              "clause": {"type": ["integer", "null"]},
+              "point": {"type": ["string", "null"]},
+              "weight": {"type": "number"}
+            }
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action", "ambiguous", "premise_note", "unresolved_refs", "ignored_refs",
+                   "acronym_expansions", "warnings", "temporal_notice"],
+      "properties": {
+        "action": {"type": "string", "enum": ["keep", "correct", "clarify"],
+                   "description": "keep/correct derived in Python by comparing query_normalized with the query."},
+        "ambiguous": {"type": "boolean"},
+        "premise_note": {"type": ["string", "null"]},
+        "unresolved_refs": {"type": "array", "items": {"type": "string"},
+                            "description": "References the registry could not match: outside the corpus or possibly hallucinated."},
+        "ignored_refs": {"type": "array", "items": {"type": "string"},
+                         "description": "References that do not fit the question (wrong premise); not boosted."},
+        "acronym_expansions": {"type": "array", "items": {"type": "string"}},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "temporal_notice": {"type": ["string", "null"],
+                            "description": "Message shown to the user when rule FUTURE-TIME moved the time to TODAY (Vietnamese, includes TODAY as DD/MM/YYYY); null otherwise."}
+      }
+    }
+  }
+}

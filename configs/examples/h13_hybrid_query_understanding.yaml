@@ -1,0 +1,16 @@
+extends: h3_hybrid_rrf.yaml
+
+# H3 + multi-query: several BM25 queries and one bge-m3 vector per dense query
+# (rewrites per interpretation + HyDE), all fused with weighted RRF.
+hypothesis:
+  id: H13
+  description: "H3 hybrid + multi-query sparse/dense from the LLM output (weighted RRF)."
+  variables:
+    - query_processing.query_understanding.engine_mode
+
+indexing:
+  output_dir: artifacts/indexes/h13_hybrid_query_understanding
+
+query_processing:
+  query_understanding:
+    engine_mode: multi

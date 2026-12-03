@@ -1,0 +1,17 @@
+extends: h1_sparse_hierarchical.yaml
+
+# H1 uses the LLM output as one combined BM25 string. H12 uses every generated query:
+# corrected query, must/should/legal_terms and cited references each run as their own BM25
+# search, merged with weighted RRF, then registry-verified soft boosts are applied.
+hypothesis:
+  id: H12
+  description: "H1 + multi-query BM25 from the LLM output (weighted RRF, soft boosts)."
+  variables:
+    - query_processing.query_understanding.engine_mode
+
+indexing:
+  output_dir: artifacts/indexes/h12_sparse_query_understanding
+
+query_processing:
+  query_understanding:
+    engine_mode: multi

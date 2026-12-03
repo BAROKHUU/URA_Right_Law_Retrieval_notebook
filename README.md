@@ -1,6 +1,6 @@
 # URA Right-Law Retrieval: Experiment Notebook
 
-Notebook dùng để chạy và so sánh các giả thuyết (H1–H11) về **truy hồi điều khoản pháp luật tiếng Việt**: BM25, dense (bge-m3), hybrid, reranking, các cách cắt văn bản (Điều/Khoản/Điểm, đoạn cố định, cha–con) và lọc theo thời điểm hiệu lực.
+Notebook dùng để chạy và so sánh các giả thuyết (H1–H14) về **truy hồi điều khoản pháp luật tiếng Việt**: BM25, dense (bge-m3), hybrid, reranking, các cách cắt văn bản (Điều/Khoản/Điểm, đoạn cố định, cha–con) và lọc theo thời điểm hiệu lực.
 
 Toàn bộ code nằm trong [`legal_retrieval_experiments.ipynb`](legal_retrieval_experiments.ipynb). Đây là bản gộp các module của repo Workstream B (`URA_Right-Law-Retrieval_Workstream-B`, mỗi ô ghi tên file gốc tương ứng) và có thể chạy độc lập. Mỗi giả thuyết là một file YAML trong [`configs/`](configs/).
 
@@ -12,7 +12,7 @@ Toàn bộ code nằm trong [`legal_retrieval_experiments.ipynb`](legal_retrieva
 ├── configs/
 │   ├── base.yaml                       # cấu hình gốc (= baseline H1)
 │   ├── hypothesis_template.yaml        # mẫu để tạo giả thuyết mới
-│   ├── examples/h*.yaml                # H1–H11
+│   ├── examples/h*.yaml                # H1–H14
 │   └── suites/*.yaml                   # nhóm giả thuyết chạy cùng lúc
 ├── data/
 │   ├── enriched/*_enriched.json        # kho văn bản từ Workstream A (chỉ đọc)
@@ -36,7 +36,9 @@ python3 -m venv .venv
    - `RUN_DENSE`: `False` chỉ chạy BM25, mất vài giây; `True` chạy thêm H2–H5, cần tải model và nên có GPU.
 3. **Run All**, hoặc chỉ chạy những mục cần (xem [Các mục trong notebook](#các-mục-trong-notebook)).
 
-Model Hugging Face (`BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`, tổng khoảng 6,4 GB) được tải tự động vào `.hf_cache/` trong thư mục này, không vào `~/.cache`.
+Model Hugging Face (`BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`) được tải tự động vào `.hf_cache/` trong thư mục này, không vào `~/.cache`.
+
+Bước hiểu câu hỏi gọi **`openai/gpt-oss-120b` qua Groq** (không có model local). Điền key vào file `.env` cạnh notebook: `cp .env.example .env` rồi sửa `GROQ_API_KEY=...` (tùy chọn thêm `GROQ_API_KEY_2`, `GROQ_API_KEY_3` làm account dự phòng khi account trước hết hạn mức). `.env` đã nằm trong `.gitignore`; biến `export` trong shell được ưu tiên hơn file. Model/account cấu hình ở `QUERY_UNDERSTANDING_LLM` (mục 0). Thiếu key thì pipeline không lọc thời gian tìm bằng câu gốc, H10/H11 hỏi lại thời điểm.
 
 ## Dữ liệu
 
@@ -64,7 +66,9 @@ config YAML → load_config (gộp chuỗi extends + kiểm tra biến)
            → build_records (corpus → record)
            → chỉ mục BM25 / FAISS
 với mỗi câu hỏi:
-  xử lý câu hỏi → lọc metadata + thời gian → tìm sparse/dense
+  gpt-oss-120b (Groq) sửa query, viết lại câu hỏi, tách thời điểm / hỏi lại khi chưa rõ
+  → Python validate JSON + dựng RetrievalRequest (schemas/)
+  → lọc metadata + thời gian → tìm sparse/dense
   → gộp kết quả (RRF / có trọng số) → xếp hạng lại → bỏ trùng → top-k
   → chấm điểm + đo thời gian/RAM/GPU → ghi artifacts/runs/<H>/<run_id>/
 ```
@@ -91,20 +95,31 @@ H1  baseline: BM25 trên từng Điều/Khoản/Điểm
 │   └── H8   + tiêu đề Điều ghép vào Khoản/Điểm
 │       └── H9   tìm Điều trước, rồi xếp hạng Khoản/Điểm bên trong
 │           └── H11  + lọc thời gian
-└── H10  + lọc thời gian
+├── H10  + lọc thời gian
+├── H12  dùng mọi query LLM sinh ra (nhiều lượt BM25, RRF có trọng số, boost)
+└── H14  tắt LLM, tìm bằng câu gốc (đo LLM giúp được bao nhiêu)
+H3 └── H13  như H12 cho hybrid (nhiều query sparse + dense)
 ```
 
 **Baseline H1** (= `configs/base.yaml`):
 - Dữ liệu: Điều/Khoản/Điểm, bỏ trùng.
 - Văn bản đưa vào chỉ mục: `[CITATION] + [TITLE] + [TEXT]`.
-- Câu hỏi: chuẩn hóa, chữ thường, bỏ dấu tiếng Việt.
+- Câu hỏi: LLM sửa chính tả/khôi phục dấu; BM25 và dense đều dùng tiếng Việt có dấu (chỉ chuẩn hóa NFC + khoảng trắng, không bỏ dấu).
 - Tìm kiếm: BM25 (k1 = 1.5, b = 0.75), lấy top 50 ứng viên, trả top 10, bỏ trùng theo đơn vị luật.
 - Không dense, không reranker, không lọc thời gian.
 - Seed 42; model ghim theo commit (`reproducibility_mode: final`).
 
 **Lọc thời gian** (H10, H11):
 - Câu hỏi có mốc thời gian ("tại thời điểm 01/06/2025", "trước năm 2020"…): chỉ giữ điều khoản còn hiệu lực trong khoảng đó.
-- Câu hỏi không có mốc: hiểu là "hiện hành" tại `temporal.reference_date` (đang ghim 2026-09-19).
+- LLM tách temporal theo ngữ nghĩa thành `status`, `mode`, `start`, `end`: thời điểm cụ thể (`explicit`), yêu cầu hiện hành (`current`) hoặc thiếu thời điểm (`missing`). Python không dùng danh sách anchor để suy luận temporal; nó chỉ validate ISO date và lọc khoảng hiệu lực.
+- Nếu thiếu thời điểm, pipeline trả `[]` cùng một follow-up question và không retrieval. Sau khi người dùng trả lời, gọi `retrieve_after_clarification(original_query, answer)`.
+- Nếu model/schema lỗi, temporal pipeline mặc định fail closed và hỏi thời điểm thay vì âm thầm dùng `temporal.reference_date`.
+- **Thời điểm ở tương lai (quy tắc FUTURE-TIME):** TODAY = ngày người dùng chạy hệ thống (`temporal.reference_date: null`). Không bao giờ tra ngày sau TODAY: thời điểm hoàn toàn ở tương lai → tra theo hôm nay; khoảng thời gian kéo dài qua hôm nay → cắt đến hôm nay. Trước khi tìm, hệ thống hỏi lại người dùng: Enter = dùng ngày hôm nay, hoặc nhập thời điểm khác (`temporal.future_policy: confirm`; chạy benchmark thì dùng hôm nay luôn). Thông báo nằm ở `diagnostics.temporal_notice`, thời điểm gốc lưu ở `filters.temporal.requested`. Định nghĩa đầy đủ trong `schemas/retrieval_request.schema.json`.
+
+**Chữ viết tắt**:
+- Không còn registry viết tắt cố định. LLM (mục 1.7b) tự mở rộng viết tắt mà nó chắc chắn nghĩa, ngay trong câu đã sửa: `qsdd` → `QSDĐ (quyền sử dụng đất)`, nhờ vậy BM25 khớp cả viết tắt lẫn nghĩa đầy đủ.
+- Python kiểm tra chữ cái đầu của phần trong ngoặc phải ghép đúng thành viết tắt (`QSDĐ (quyền sở hữu nhà)` bị loại). Không chắc nghĩa thì LLM phải hỏi lại; câu trả lời chỉ áp dụng cho lượt query đó.
+- Sửa chính tả và viết tắt do LLM đảm nhận; text normalization (mục 1.2) vẫn dùng cho BM25 ở cả phía văn bản lẫn câu hỏi.
 
 ## Đánh giá
 

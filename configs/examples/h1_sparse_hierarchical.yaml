@@ -72,6 +72,5 @@ ranking:
 
 temporal:
   enabled: false
-  reference_date: "2026-09-19"
+  reference_date: null  # TODAY = system date (see base.yaml)
   missing_date_policy: error
-  strip_time_from_query: true
