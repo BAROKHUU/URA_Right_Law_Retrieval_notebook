@@ -35,7 +35,7 @@ EXAMPLES_PATH = SCHEMA_DIR / "examples" / "query_understanding_examples.jsonl"
 
 # Starting values, not tuned. Treat each as an experiment variable (like fusion.*).
 DEFAULT_WEIGHTS = {
-    "sparse": {"normalized": 1.0, "keywords": 1.0, "ref": 0.8, "legal_terms": 0.7, "raw_fallback": 0.3},
+    "sparse": {"normalized": 1.0, "keywords": 1.0, "ref": 0.8, "legal_terms": 0.7},
     "dense": {"rewrite": 1.0},
     "boost": {"explicit_ref_doc": 0.2, "explicit_ref_unit": 0.3},
 }
@@ -509,7 +509,9 @@ def build_retrieval_request(
     # The time phrase goes to filters.temporal only; it is dropped from every BM25 text.
     time_phrase = qu["temporal"]["surface"] if temporal_enabled and qu["temporal"]["mode"] else None
     bm25 = lambda text: drop_time_phrase(text, time_phrase)  # noqa: E731
-    norm_text, raw_text = bm25(norm) or sparse_text(norm), bm25(query_raw) or sparse_text(query_raw)
+    # The user's raw text is not searched: the corpus keeps diacritics, so an unaccented query
+    # matches almost nothing, and the validator already keeps query_normalized close to it.
+    norm_text = bm25(norm) or sparse_text(norm)
     sparse = [{"text": norm_text, "weight": sw["normalized"], "role": "normalized"}]
     for role in ("keywords", "legal_terms"):
         terms = [t for t in (bm25(x) for x in qu[role]) if t]
@@ -519,8 +521,6 @@ def build_retrieval_request(
         # Index text contains citation_surface ("Khoản 1 Điều 3 NGHỊ ĐỊNH ..."): lexical signal.
         if ref["article"] is not None:
             sparse.append({"text": sparse_text(ref["surface"]), "weight": sw["ref"], "role": "ref"})
-    if norm_text != raw_text:  # identical tokens = the same BM25 search: skip the duplicate
-        sparse.append({"text": raw_text, "weight": sw["raw_fallback"], "role": "raw_fallback"})
     combined = " ".join(dict.fromkeys([norm_text, *(t for t in (bm25(x) for x in qu["legal_terms"]) if t)]))
 
     # Dense: one vector per rewrite.

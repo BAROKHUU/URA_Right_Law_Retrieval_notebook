@@ -97,7 +97,7 @@ query_processing:
     hard_filter_explicit_refs: false
     rrf_k: 60
     # Optional partial override of schemas/query_understanding.py DEFAULT_WEIGHTS, e.g.
-    # weights: {sparse: {raw_fallback: 0.5}, boost: {legal_domain: 0.0}}
+    # weights: {sparse: {legal_terms: 0.5}, boost: {explicit_ref_unit: 0.0}}
     weights: {}
 
 # Temporal filtering is opt-in so existing H1-H6 behavior stays unchanged.

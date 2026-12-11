@@ -107,8 +107,7 @@ Hệ thống gửi 2 lỗi này lại cho LLM. Lần 2 LLM giữ đủ con số 
  "sparse": {"queries": [
     {"role": "normalized",   "weight": 1.0, "text": "Tôi muốn mua đất không có giấy tờ sử dụng thì sao"},
     {"role": "keywords",     "weight": 1.0, "text": "mua đất giấy tờ sử dụng"},
-    {"role": "legal_terms",  "weight": 0.7, "text": "Giấy chứng nhận quyền sử dụng đất quyền sử dụng đất giao dịch mua bán đất"},
-    {"role": "raw_fallback", "weight": 0.3, "text": "toi muon mua dat kco giay to sd thi sao"}],
+    {"role": "legal_terms",  "weight": 0.7, "text": "Giấy chứng nhận quyền sử dụng đất quyền sử dụng đất giao dịch mua bán đất"}],
    "combined_text": "Tôi muốn mua đất không có giấy tờ sử dụng thì sao Giấy chứng nhận quyền sử dụng đất quyền sử dụng đất giao dịch mua bán đất"},
  "dense": {"queries": [
     {"role": "rewrite", "weight": 1.0, "text": "Hướng dẫn mua đất khi chưa có Giấy chứng nhận quyền sử dụng đất"},

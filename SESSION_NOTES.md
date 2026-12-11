@@ -49,6 +49,7 @@ làm sạch câu BM25, log từng lượt hỏi–đáp) **chưa commit**.
 | `artifacts/llm_cache/query_understanding.jsonl` | Không gọi lại Groq; mọi hypothesis dùng cùng một output LLM | Chỉ output hợp lệ. Key = prompt + model + câu hỏi (khớp chính xác) + lọc thời gian + hôm nay |
 | `artifacts/runs/<H>/<run>/per_query.jsonl` | Phân tích kết quả thí nghiệm | Kết quả cuối + `rejected_attempts` + `total_tokens` (không lưu các lần sửa) |
 | `artifacts/llm_schema_fill.txt` | Trace thủ công | Toàn bộ ①–⑤. Chạy batch chỉ ghi các câu có lần bị loại |
+| `artifacts/retrieval_requests/<thời gian>_<câu hỏi>.json` | Input của engine, chỉ lượt cuối của mỗi câu hỏi ở mục 4 | `{query, created_at, retrieval_request}`; `retrieval_request` khớp `retrieval_request.schema.json`. Tắt: `RETRIEVAL_REQUEST_DIR = None` |
 
 ## 5. Dọn code
 - Xoá các check trùng với `validate_config` hoặc validator LLM (assert kiểu dữ liệu, `else: raise` cho
@@ -79,7 +80,7 @@ làm sạch câu BM25, log từng lượt hỏi–đáp) **chưa commit**.
 - **Benchmark thật** (hiện mới 1 câu ⇒ chỉ số chưa có ý nghĩa). H10/H11 = 0 vì câu duy nhất không có thời điểm.
 - ~~Câu thiếu thời điểm trên H10/H11~~: đã chọn (a) hỏi lại (xem 3b).
 - Chưa giới hạn số lần hỏi lại. Bạn đã chọn Enter = đồng ý (kèm chú thích trong câu hỏi).
-- `raw_fallback` ở H12/H13 gần như vô ích khi corpus giữ dấu: cân nhắc `weights: {sparse: {raw_fallback: 0}}` sau khi đo.
+- ~~`raw_fallback`~~: đã bỏ (11/12/2026). BM25 không tìm thêm bằng câu gốc không dấu nữa.
 - Đo chất lượng LLM trên bộ câu mới (không trùng few-shot); cân nhắc quy tắc cho "đầu năm / cuối năm".
 - Đề xuất chưa làm: kiểm định thống kê (paired bootstrap), cảnh báo so với run cũ (H2–H5 đang là run cũ),
   cell benchmark nên `assert` khi thiếu đáp án, log transcript đầy đủ (kể cả lượt sửa lỗi gửi LLM).

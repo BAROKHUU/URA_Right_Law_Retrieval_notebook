@@ -87,7 +87,6 @@ Khi `clamped_to_today=true`: `filters.temporal.requested` giữ thời điểm g
 | `keywords` | `sparse` role `keywords` | 1.0 |
 | `references[].surface` (đúng câu hỏi, có Điều) | `sparse` role `ref`, khớp `[CITATION]` trong index | 0.8 |
 | `legal_terms` | `sparse` role `legal_terms` | 0.7 |
-| câu gốc (chỉ khi đã sửa) | `sparse` role `raw_fallback` | 0.3 |
 | `rewrites[]` | `dense` role `rewrite`, mỗi câu một vector | 1.0 |
 | `temporal` | `filters.temporal` → `TemporalConstraint` | — |
 | tham chiếu đã resolve, đúng câu hỏi | `boosts.doc_ids` + `boosts.units` (mềm, `score × (1 + w)`) | 0.2 / 0.3 |

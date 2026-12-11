@@ -37,7 +37,7 @@
               "text": {"type": "string", "minLength": 1,
                        "description": "Unnormalized; the engine applies sparse_normalize from its config."},
               "weight": {"type": "number", "exclusiveMinimum": 0},
-              "role": {"type": "string", "enum": ["normalized", "keywords", "legal_terms", "ref", "raw_fallback"]}
+              "role": {"type": "string", "enum": ["normalized", "keywords", "legal_terms", "ref"]}
             }
           }
         },
