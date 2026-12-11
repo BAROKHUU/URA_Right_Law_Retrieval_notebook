@@ -63,7 +63,7 @@ Vi phạm → `SchemaError`. Client retry 1 lần (gửi lại danh sách vi ph�
 4. `references`: `surface` có trong câu hỏi (Điều/Khoản/văn bản tách từ đó nên không thể có số bịa); `consistent_with_question=false` ⇒ có `premise_note`.
 5. `clarification.type=null` ⇒ `question`, `unknown_acronym` cũng `null`; có `type` thì phải có `question`. Viết tắt hỏi lại phải là token trong câu và không được vừa mở rộng vừa hỏi.
 7. Viết tắt mở rộng `XYZ (nghĩa)`: `XYZ` phải có trong câu hỏi; chữ cái đầu của nghĩa phải ghép đúng thành `XYZ` (bỏ qua "và", "của"… như BTNMT = Bộ Tài nguyên và Môi trường), trừ khi người dùng tự cho nghĩa đó; nghĩa không chứa số. Không còn registry viết tắt.
-6. Temporal: tắt lọc ⇒ mọi trường `null`; bật lọc và `search` ⇒ phải có `mode`; `current` ⇒ `start = end = reference_date`; ngày ISO hợp lệ, đúng thứ tự; `surface` chép từ câu hỏi. LLM ghi đúng thời điểm người dùng hỏi, kể cả khi ở tương lai (validator không chặn); Python xử lý bằng quy tắc FUTURE-TIME bên dưới.
+6. Temporal: tắt lọc ⇒ mọi trường `null`; bật lọc và `search` ⇒ phải có `mode`; `current` ⇒ `start = end = reference_date`; ngày ISO hợp lệ, đúng thứ tự; `surface` chép từ câu hỏi; mọi ngày `DD/MM/YYYY` trong `surface` đọc theo kiểu Việt Nam (`05/06/2025` = 2025-06-05) và phải bằng `start` hoặc `end` (đọc kiểu Mỹ ⇒ bị loại; ngày không tồn tại như `31/02/2025` ⇒ bị loại). Không hỗ trợ âm lịch. LLM ghi đúng thời điểm người dùng hỏi, kể cả khi ở tương lai (validator không chặn); Python xử lý bằng quy tắc FUTURE-TIME bên dưới.
 
 ## Quy tắc FUTURE-TIME (`clamp_temporal_to_today`, áp dụng trong `build_retrieval_request`)
 

@@ -79,6 +79,22 @@ def _iso(value: str | None) -> date | None:
     return date.fromisoformat(value) if value else None
 
 
+# Vietnamese dates are always day/month/year: "05/06/2025" = 5 June 2025 (never US month/day).
+_VN_DATE = re.compile(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)")
+
+
+def vn_dates(text: str) -> list[tuple[str, date | None]]:
+    """Every DD/MM/YYYY (also with '-' or '.') in text -> (as written, date or None if invalid)."""
+    out: list[tuple[str, date | None]] = []
+    for m in _VN_DATE.finditer(text):
+        d, mth, y = (int(x) for x in m.groups())
+        try:
+            out.append((m.group(0), date(y, mth, d)))
+        except ValueError:  # 31/02/2025, 05/13/2025 (month 13 = a US-style date)...
+            out.append((m.group(0), None))
+    return out
+
+
 def normalization_similarity(query: str, normalized: str) -> float:
     return SequenceMatcher(None, fold(query), fold(normalized)).ratio()
 
@@ -329,6 +345,13 @@ def validate_query_understanding(
             err("temporal.mode=current requires start = end = reference_date")
         if not (temp["surface"] and _contains(raw, temp["surface"])):
             err("temporal.surface must be the time phrase copied from the query")
+        # Vietnamese date format: every DD/MM/YYYY written in the time phrase must be start or end.
+        for written, day in vn_dates(temp["surface"] or ""):
+            if day is None:
+                err(f"temporal: {written!r} is not a valid DD/MM/YYYY date (Vietnamese order: day/month/year)")
+            elif start is not None and day not in (start, end):
+                err(f"temporal: {written!r} is DD/MM/YYYY (Vietnamese) = {day.isoformat()}; "
+                    f"start/end must use it (got {temp['start']}..{temp['end']})")
         if ctype == "temporal":
             err("cannot ask for the time and give one at the same time")
 
@@ -357,6 +380,60 @@ class DocumentRegistry:
         want = fold(document)
         hits = [d for d in self.documents if want in {fold(a) for a in [*d["aliases"], d["short_name"]]}]
         return hits[0]["doc_id"] if len(hits) == 1 else None
+
+
+_TIME_LABEL = re.compile(r"\s*\(thời điểm: [^)]*\)")
+
+
+def strip_time_label(text: str) -> str:
+    """Remove the notebook's '(thời điểm: X)' follow-up label from search text."""
+    return _TIME_LABEL.sub("", text).strip()
+
+
+def sparse_text(text: str) -> str:
+    """BM25 text: no time label, no punctuation/symbols ('sao???!@122' -> 'sao 122').
+
+    The BM25 tokenizer (\\w+) drops symbols anyway, so the tokens are unchanged; this only makes
+    the stored/printed query equal to what BM25 actually matches. Numbers are kept on purpose:
+    '122' may be a real reference (Điều 122) and the validator requires every number to be kept.
+    """
+    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", strip_time_label(text))))
+
+
+# Words that may sit inside a time phrase in one text and not the other ("trước 2025" in the
+# query, "trước năm 2025" after the LLM fixed it).
+_TIME_FILLERS = {"nam", "ngay", "thang"}
+
+
+def _time_token(token: str) -> str:
+    return str(int(token)) if token.isdigit() else fold(token)  # "01" == "1", "truoc" == "trước"
+
+
+def drop_time_phrase(text: str, surface: str | None) -> str:
+    """BM25 text without the time phrase: the time is already a hard filter (filters.temporal),
+    and its numbers would only match unrelated numbers (document numbers, other dates).
+
+    surface is checked against the raw query, so the match ignores accents, leading zeros and
+    the fillers năm/ngày/tháng. No match: the text is returned unchanged.
+    """
+    tokens = sparse_text(text).split()
+    want = [k for k in (_time_token(t) for t in re.findall(r"\w+", surface or "")) if k not in _TIME_FILLERS]
+    if not want:
+        return " ".join(tokens)
+    keys = [_time_token(t) for t in tokens]
+    for i in range(len(tokens)):
+        j, n = i, 0
+        while j < len(tokens) and n < len(want):
+            if keys[j] == want[n]:
+                n += 1
+            elif keys[j] not in _TIME_FILLERS or j == i:
+                break
+            j += 1
+        if n == len(want):
+            while i > 0 and keys[i - 1] in _TIME_FILLERS:  # "vào năm 2025" with surface "2025"
+                i -= 1
+            return " ".join(tokens[:i] + tokens[j:])
+    return " ".join(tokens)
 
 
 # ------------------------------------------------------------- future dates
@@ -424,22 +501,27 @@ def build_retrieval_request(
             resolved.append((ref, doc_id))
         else:
             ignored.append(ref["surface"])
-    warnings = ["unresolved_refs: not in corpus or possibly hallucinated"] if unresolved else []
 
     # Sparse. Acronym meanings are already inline in query_normalized ("QSDĐ (quyền sử dụng đất)").
-    expansions = [f"{a} ({m})" for a, m in added_acronym_expansions(norm, query_raw)]
     sw = w["sparse"]
-    sparse = [{"text": norm, "weight": sw["normalized"], "role": "normalized"}]
+    # "(thời điểm: X)" is the notebook's label for a follow-up time answer: it tells the LLM which
+    # time to use, but it is not search text (the time goes to filters.temporal), so drop it here.
+    # The time phrase goes to filters.temporal only; it is dropped from every BM25 text.
+    time_phrase = qu["temporal"]["surface"] if temporal_enabled and qu["temporal"]["mode"] else None
+    bm25 = lambda text: drop_time_phrase(text, time_phrase)  # noqa: E731
+    norm_text, raw_text = bm25(norm) or sparse_text(norm), bm25(query_raw) or sparse_text(query_raw)
+    sparse = [{"text": norm_text, "weight": sw["normalized"], "role": "normalized"}]
     for role in ("keywords", "legal_terms"):
-        if qu[role]:
-            sparse.append({"text": " ".join(qu[role]), "weight": sw[role], "role": role})
+        terms = [t for t in (bm25(x) for x in qu[role]) if t]
+        if terms:
+            sparse.append({"text": " ".join(terms), "weight": sw[role], "role": role})
     for ref, _ in resolved:
         # Index text contains citation_surface ("Khoản 1 Điều 3 NGHỊ ĐỊNH ..."): lexical signal.
         if ref["article"] is not None:
-            sparse.append({"text": ref["surface"], "weight": sw["ref"], "role": "ref"})
-    if norm != query_raw:
-        sparse.append({"text": query_raw, "weight": sw["raw_fallback"], "role": "raw_fallback"})
-    combined = " ".join(dict.fromkeys([norm, *qu["legal_terms"]]))
+            sparse.append({"text": sparse_text(ref["surface"]), "weight": sw["ref"], "role": "ref"})
+    if norm_text != raw_text:  # identical tokens = the same BM25 search: skip the duplicate
+        sparse.append({"text": raw_text, "weight": sw["raw_fallback"], "role": "raw_fallback"})
+    combined = " ".join(dict.fromkeys([norm_text, *(t for t in (bm25(x) for x in qu["legal_terms"]) if t)]))
 
     # Dense: one vector per rewrite.
     dense = [{"text": t, "weight": w["dense"]["rewrite"], "role": "rewrite"} for t in qu["rewrites"]]
@@ -461,7 +543,7 @@ def build_retrieval_request(
               "weight": bw["explicit_ref_unit"]} for ref, doc_id in resolved if ref["article"] is not None]
 
     request = {
-        "schema_version": "retrieval-request-v3",
+        "schema_version": "retrieval-request-v4",
         "status": "clarify" if blocking else "search",
         "clarification": clarification,
         "sparse": {"queries": sparse, "combined_text": combined},
@@ -470,9 +552,7 @@ def build_retrieval_request(
         "boosts": {"doc_ids": [{"doc_id": d, "weight": bw["explicit_ref_doc"]} for d in doc_ids], "units": units},
         "diagnostics": {
             "action": "clarify" if blocking else ("correct" if norm != query_raw else "keep"),
-            "ambiguous": qu["ambiguous"], "premise_note": qu["premise_note"],
             "unresolved_refs": unresolved, "ignored_refs": ignored,
-            "acronym_expansions": expansions, "warnings": warnings,
             "temporal_notice": temporal_notice,
         },
     }
@@ -592,6 +672,44 @@ def _self_test() -> None:
     assert t["requested"]["start"] == "2028-05-01" and "03/12/2026" in req["diagnostics"]["temporal_notice"]
     assert req["status"] == "search" and not check_schema(load_schema(RR_SCHEMA_PATH), req)
     print(f"OK  future dates clamped to today ({len(future_cases)} cases + request)")
+
+    # Vietnamese DD/MM/YYYY: "05/06/2025" is 5 June; reading it as 6 May (US order) is rejected.
+    base = next(c for c in lines if c["name"] == "explicit_ref_temporal")
+    query = base["context"]["query"].replace("01/09/2024", "05/06/2025")
+    dmy_cases = {"2025-06-05": True, "2025-05-06": False}
+    for iso, accept in dmy_cases.items():
+        out = json.loads(json.dumps(base["output"], ensure_ascii=False).replace("01/09/2024", "05/06/2025")
+                         .replace("2024-09-01", iso))
+        try:
+            validate_query_understanding(out, query_raw=query, temporal_enabled=True, reference_date=today)
+            ok = True
+        except SchemaError as exc:
+            ok, reason = False, exc.errors[0]
+        assert ok == accept, (iso, None if ok else reason)
+    assert vn_dates("từ 01/01/2025 đến 3.12.2025") == [("01/01/2025", date(2025, 1, 1)), ("3.12.2025", date(2025, 12, 3))]
+    assert vn_dates("ngày 31/02/2025")[0][1] is None and vn_dates("ngày 05/13/2025")[0][1] is None
+    assert vn_dates("Nghị định 101/2024/NĐ-CP") == []
+    print("OK  DD/MM/YYYY: 05/06/2025 = 2025-06-05 accepted, 2025-05-06 (US order) rejected")
+
+    # The time phrase is a filter, not BM25 text (accents, "01" vs "1" and năm/ngày/tháng tolerated).
+    time_cases = {
+        ("Mua đất cần giấy tờ gì trước năm 2025?", "truoc 2025"): "Mua đất cần giấy tờ gì",
+        ("nguyên tắc đo đạc tại ngày 01/09/2024 là gì", "tại ngày 1/9/2024"): "nguyên tắc đo đạc là gì",
+        ("điều kiện chuyển nhượng hiện nay", "hiện nay"): "điều kiện chuyển nhượng",
+        ("thủ tục tách thửa vào năm 2025", "2025"): "thủ tục tách thửa vào",
+        ("Nghị định 101/2024/NĐ-CP năm 2025", "năm 2025"): "Nghị định 101 2024 NĐ CP",
+        ("điều kiện tách thửa", "năm 2030"): "điều kiện tách thửa",  # no match: unchanged
+    }
+    for (text, surface), want in time_cases.items():
+        assert drop_time_phrase(text, surface) == want, (text, surface, drop_time_phrase(text, surface))
+    base = next(c for c in lines if c["name"] == "explicit_ref_temporal")
+    qu = validate_query_understanding(base["output"], query_raw=base["context"]["query"],
+                                      temporal_enabled=True, reference_date=today)
+    req = build_retrieval_request(qu, registry, query_raw=base["context"]["query"], temporal_enabled=True, today=today)
+    texts = [q["text"] for q in req["sparse"]["queries"]] + [req["sparse"]["combined_text"]]
+    assert not any("09 2024" in t or "tại ngày" in t for t in texts), texts
+    assert any("101 2024" in t for t in texts)  # the year inside the document number stays
+    print(f"OK  time phrase dropped from BM25 ({len(time_cases)} cases + request)")
 
 
 if __name__ == "__main__":

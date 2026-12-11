@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "retrieval-request-v3",
+  "$id": "retrieval-request-v4",
   "title": "RetrievalRequest",
   "description": "Deterministic input to the sparse/dense engine, built in Python by build_retrieval_request() from a validated QueryUnderstanding. The LLM never writes this object, so every document id here has been checked against the corpus registry.",
   "type": "object",
@@ -8,7 +8,7 @@
   "required": ["schema_version", "status", "clarification", "sparse", "dense",
                "filters", "boosts", "diagnostics"],
   "properties": {
-    "schema_version": {"type": "string", "const": "retrieval-request-v3"},
+    "schema_version": {"type": "string", "const": "retrieval-request-v4"},
     "status": {
       "type": "string", "enum": ["search", "clarify"],
       "description": "clarify => engine returns [] and shows clarification.question."
@@ -131,19 +131,14 @@
     },
     "diagnostics": {
       "type": "object", "additionalProperties": false,
-      "required": ["action", "ambiguous", "premise_note", "unresolved_refs", "ignored_refs",
-                   "acronym_expansions", "warnings", "temporal_notice"],
+      "required": ["action", "unresolved_refs", "ignored_refs", "temporal_notice"],
       "properties": {
         "action": {"type": "string", "enum": ["keep", "correct", "clarify"],
                    "description": "keep/correct derived in Python by comparing query_normalized with the query."},
-        "ambiguous": {"type": "boolean"},
-        "premise_note": {"type": ["string", "null"]},
         "unresolved_refs": {"type": "array", "items": {"type": "string"},
                             "description": "References the registry could not match: outside the corpus or possibly hallucinated."},
         "ignored_refs": {"type": "array", "items": {"type": "string"},
                          "description": "References that do not fit the question (wrong premise); not boosted."},
-        "acronym_expansions": {"type": "array", "items": {"type": "string"}},
-        "warnings": {"type": "array", "items": {"type": "string"}},
         "temporal_notice": {"type": ["string", "null"],
                             "description": "Message shown to the user when rule FUTURE-TIME moved the time to TODAY (Vietnamese, includes TODAY as DD/MM/YYYY); null otherwise."}
       }
